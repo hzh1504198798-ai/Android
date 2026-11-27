@@ -5,6 +5,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -53,6 +54,24 @@ fun InspectionHistoryScreen(dao: InspectionRecordDao, onBack: () -> Unit) {
     val records by remember(dao) { dao.observeAll() }.collectAsState(initial = null)
     val recordTask = rememberRecordInspection(dao)
     val demoTask = InspectionTask("A203-DEMO", "投影仪", "A203 实验室", "待巡检")
+    var showCustomDialog by rememberSaveable { mutableStateOf(false) }
+
+    if (showCustomDialog) {
+        CustomInspectionDialog(
+            onDismiss = { showCustomDialog = false },
+            onSave = { deviceName, location ->
+                showCustomDialog = false
+                recordTask?.invoke(
+                    InspectionTask(
+                        id = "CUSTOM",
+                        deviceName = deviceName,
+                        location = location,
+                        status = "待巡检",
+                    ),
+                )
+            },
+        )
+    }
 
     Surface(Modifier.fillMaxSize()) {
         Column(
@@ -64,6 +83,9 @@ fun InspectionHistoryScreen(dao: InspectionRecordDao, onBack: () -> Unit) {
             Text("离线演示任务 · ${demoTask.deviceName} · ${demoTask.location}")
             Button(onClick = { recordTask?.invoke(demoTask) }, modifier = Modifier.testTag("recordDemo")) {
                 Text("记录已巡检")
+            }
+            OutlinedButton(onClick = { showCustomDialog = true }) {
+                Text("记录自定义巡检")
             }
 
             val current = records
@@ -87,5 +109,44 @@ fun InspectionHistoryScreen(dao: InspectionRecordDao, onBack: () -> Unit) {
             }
         }
     }
+}
+
+@Composable
+private fun CustomInspectionDialog(
+    onDismiss: () -> Unit,
+    onSave: (deviceName: String, location: String) -> Unit,
+) {
+    var deviceName by rememberSaveable { mutableStateOf("") }
+    var location by rememberSaveable { mutableStateOf("") }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("记录自定义巡检") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(
+                    value = deviceName,
+                    onValueChange = { deviceName = it },
+                    label = { Text("仪器名称") },
+                    singleLine = true,
+                )
+                OutlinedTextField(
+                    value = location,
+                    onValueChange = { location = it },
+                    label = { Text("教室") },
+                    singleLine = true,
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = { onSave(deviceName.trim(), location.trim()) },
+                enabled = deviceName.isNotBlank() && location.isNotBlank(),
+            ) { Text("保存") }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("取消") }
+        },
+    )
 }
 
